@@ -2,6 +2,8 @@
 
 FileVault is a modern file uploading application with versions for both AWS S3 and Azure Blob Storage. It features a clean interface with light/dark mode toggle and file management capabilities.
 
+This repository is maintained as a personal copy for learning and experimentation.
+
 ## Application Screenshots
 
 ### FileVault Interface
