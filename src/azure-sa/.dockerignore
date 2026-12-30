@@ -1,0 +1,6 @@
+node_modules
+coverage
+test
+uploads
+.env
+eslint.config.js
