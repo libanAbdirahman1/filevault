@@ -31,16 +31,55 @@ jobs:
     needs: Lint-Test-Analyse
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - name: Check out repository code
         uses: actions/checkout@v6
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Get ACR password from Key Vault
+        id: kv
+        run: |
+          PASSWORD=$(az keyvault secret show --vault-name ${{ vars.KEY_VAULT_NAME }} --name acr-password --query value -o tsv)
+          echo "::add-mask::$PASSWORD"
+          echo "acr-password=$PASSWORD" >> "$GITHUB_OUTPUT"
       - name: Log in to ACR
         uses: docker/login-action@v4
         with:
           registry: ${{ vars.ACR_LOGIN_SERVER }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+          username: ${{ vars.ACR_USERNAME }}
+          password: ${{ steps.kv.outputs.acr-password }}
       - name: Build and push image
         run: |
           docker build -t ${{ vars.ACR_LOGIN_SERVER }}/filevault:${{ github.sha }} -t ${{ vars.ACR_LOGIN_SERVER }}/filevault:latest src/azure-sa
           docker push --all-tags ${{ vars.ACR_LOGIN_SERVER }}/filevault
+
+  Deploy:
+    needs: Build-And-Push
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy image to Container App
+        run: |
+          az containerapp update \
+            --name filevault \
+            --resource-group dev-ops-learning \
+            --image ${{ vars.ACR_LOGIN_SERVER }}/filevault:${{ github.sha }}
+      - name: Verify the app is running
+        run: |
+          URL=$(az containerapp show --name filevault --resource-group dev-ops-learning --query properties.configuration.ingress.fqdn -o tsv)
+          curl --fail --retry 10 --retry-delay 15 --retry-all-errors https://$URL/files
