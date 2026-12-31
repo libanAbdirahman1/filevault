@@ -163,7 +163,7 @@ resource "azurerm_federated_identity_credential" "github" {
   parent_id           = azurerm_user_assigned_identity.github.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:libanAbdirahman1/filevault:ref:refs/heads/main"
+  subject             = "repo:libanAbdirahman1@205043199/filevault@1516578707:ref:refs/heads/main"
 }
 
 resource "azurerm_role_assignment" "github_rg" {
